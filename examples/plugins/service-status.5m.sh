@@ -9,14 +9,16 @@
 set -u
 
 # name|URL[|kind]. kind defaults to "statuspage" (Atlassian Statuspage v2, the
-# /api/v2/status.json schema); "slack" handles Slack's own current-status API.
+# /api/v2/status.json schema); "statuspage-incidents" reads a Statuspage site's
+# /api/v2/incidents/unresolved.json and goes green when no incident is open;
+# "slack" handles Slack's own current-status API.
 # Add a service by appending a line; for a Statuspage site the human-readable
-# page is derived by stripping the /api/v2/status.json suffix.
+# page is derived by stripping the /api/v2/... suffix.
 SERVICES="GitHub|https://www.githubstatus.com/api/v2/status.json
 Zenhub|https://status.zenhub.com/api/v2/status.json
 Claude|https://status.claude.com/api/v2/status.json
 Atlassian|https://status.atlassian.com/api/v2/status.json
-Cloudflare|https://www.cloudflarestatus.com/api/v2/status.json
+Cloudflare|https://www.cloudflarestatus.com/api/v2/incidents/unresolved.json|statuspage-incidents
 OpenAI|https://status.openai.com/api/v2/status.json
 Slack|https://slack-status.com/api/v2.0.0/current|slack"
 
@@ -41,6 +43,15 @@ sev_for() {
     esac
 }
 
+# Newline-separated incident impacts -> the worst one; no incidents is "none".
+indicator_for_impacts() {
+    best="none"
+    for impact in $1; do
+        [ "$(sev_for "$impact")" -gt "$(sev_for "$best")" ] && best="$impact"
+    done
+    echo "$best"
+}
+
 # Severity -> ascending sort rank so a single sort lists worst first (red 0,
 # yellow/unknown 1, green 2) while names stay A-Z within a group.
 order_for() {
@@ -61,6 +72,10 @@ if [ "${1:-}" = "selftest" ]; then
     [ "$(sev_for garbage)" -gt "$(sev_for none)" ] || { echo "FAIL unknown rank"; exit 1; }
     [ "$(order_for "$(sev_for major)")" -lt "$(order_for "$(sev_for none)")" ] || { echo "FAIL order red<green"; exit 1; }
     [ "$(order_for "$(sev_for minor)")" -lt "$(order_for "$(sev_for none)")" ] || { echo "FAIL order yellow<green"; exit 1; }
+    [ "$(indicator_for_impacts "")" = "none" ] || { echo "FAIL impacts empty"; exit 1; }
+    [ "$(indicator_for_impacts "minor
+major")" = "major" ] || { echo "FAIL impacts worst"; exit 1; }
+    [ "$(indicator_for_impacts "critical")" = "critical" ] || { echo "FAIL impacts critical"; exit 1; }
     echo "ok"
     exit 0
 fi
@@ -111,6 +126,19 @@ for line in $SERVICES; do
                 desc="Unreachable"
             fi
             page="https://slack-status.com/"
+            ;;
+        statuspage-incidents)
+            # Cloudflare lists each data centre as a component, so its status.json
+            # indicator reports an outage on most days; open incidents do not.
+            resp="$(curl -fsS --max-time 8 "$url" 2>/dev/null)" || resp=""
+            if [ -n "$resp" ] && impacts="$(printf '%s' "$resp" | jq -r '.incidents[].impact' 2>/dev/null)"; then
+                indicator="$(indicator_for_impacts "$impacts")"
+                desc="$(printf '%s' "$resp" | jq -r '.incidents[0].name // "All Systems Operational"' 2>/dev/null)"
+            else
+                indicator="unknown"
+                desc="Unreachable"
+            fi
+            page="${url%/api/v2/*}/"
             ;;
         *)
             resp="$(curl -fsS --max-time 8 "$url" 2>/dev/null)" || resp=""
