@@ -18,9 +18,9 @@ Sidewing discovers and runs plugins, schedules refreshes from xbar-style filenam
 
 - Scans a plugins directory for executable files with xbar-style refresh intervals such as `clock.5s.sh` or `disk.1m.py`
 - Runs each plugin on its own refresh schedule
-- Uses the first pre-`---` line as the visible bar label
+- Shows the pre-`---` lines as the bar label, one after another when there are several
 - Uses lines after `---` as menu items
-- Supports menu separators, disabled items, basic nested indentation, `href=...`, `shell=...`, `paramN=...`, and `refresh=true`
+- Supports menu separators, disabled items, basic nested indentation, `href=...`, `shell=...`, `paramN=...`, `refresh=true`, and `length=...`
 - Adds a right-aligned app menu with plugin-folder, desktop-entry, autostart, reserve-space, and refresh-all actions
 - Seeds the user plugin directory with bundled example plugins on first launch
 - Prefers a non-primary monitor and falls back to the primary monitor if needed
@@ -171,7 +171,10 @@ Disabled item | disabled=true
 
 Current behavior:
 
-- The first non-empty line before `---` becomes the bar title
+- Every non-empty line before `---` is a bar title, each with its own metadata
+- With several titles, the bar shows them in turn and switches every 3 seconds
+- One title shows without a timer
+- Output without `---` has no menu items, and every line is a title
 - Lines after `---` become menu items
 - `---` inside the menu becomes a separator
 - Leading `--` increases indentation depth for menu items
@@ -185,6 +188,7 @@ Currently recognized metadata:
 - `terminal=true` (runs the command inside a detected terminal emulator: honours `$TERMINAL`, then falls back through `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `alacritty`, `kitty`, `wezterm`, `foot`, `tilix`, `xterm`)
 - `refresh=true` (items whose only effect is `refresh=true` are hidden — the popover footer's Refresh button covers that case)
 - `disabled=true`
+- `length=N` (on a title line, shows at most `N` characters and adds `…` when the title is longer; counts characters, not bytes; ignored when `N` is not a positive whole number)
 
 Environment variables set for plugins:
 

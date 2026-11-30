@@ -25,3 +25,25 @@ bar_placement_test = executable(
 )
 
 test('bar-placement', bar_placement_test)
+
+xbar_parser_source = configure_file(
+  input: '../src/xbar-parser.vala',
+  output: 'xbar-parser.vala',
+  copy: true,
+)
+
+xbar_parser_test = executable(
+  'test-xbar-parser',
+  [
+    files('test-xbar-parser.vala'),
+    xbar_parser_source,
+    models_source,
+  ],
+  dependencies: [
+    glib_dep,
+    gobject_dep,
+    gee_dep,
+  ],
+)
+
+test('xbar-parser', xbar_parser_test)

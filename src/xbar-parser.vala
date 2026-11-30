@@ -56,6 +56,7 @@ namespace Sidewing {
             var shell_params = new Gee.TreeMap<int, string>();
             bool terminal = false;
             bool disabled = false;
+            int length = 0;
 
             foreach (string token in tokenize_metadata(metadata)) {
                 if (token == "") {
@@ -86,6 +87,11 @@ namespace Sidewing {
                 case "disabled":
                     disabled = value == "true";
                     break;
+                case "length":
+                    if (!int.try_parse(value, out length) || length < 0) {
+                        length = 0;
+                    }
+                    break;
                 default:
                     if (key.has_prefix("param")) {
                         int index = int.parse(key.substring(5));
@@ -111,7 +117,8 @@ namespace Sidewing {
                 shell_command,
                 ordered_params,
                 terminal,
-                disabled
+                disabled,
+                length
             );
         }
 

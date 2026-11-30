@@ -21,7 +21,7 @@ meson compile -C build     # incremental build
 
 `Makefile` wraps the same commands (`make`, `make run`, `make rebuild`, `make distclean`, `make restart`).
 
-There is no automated test suite. Verification is `meson compile -C build` plus manual exercise of plugin discovery, bar rendering, menu actions, variable editing, and monitor placement.
+Unit tests for GTK-free code live in `tests/` and run with `meson test -C build`. The rest is verified with `meson compile -C build` plus manual exercise of plugin discovery, bar rendering, menu actions, variable editing, and monitor placement.
 
 ## Architecture
 
@@ -32,7 +32,7 @@ Runtime flow (all wired in `src/application.vala`):
 1. `MonitorManager` picks a monitor (prefers non-primary, falls back to primary) and watches maximized-window state on X11 to toggle the bar between translucent and opaque styles.
 2. `PluginManager` scans `~/.local/share/sidewing/plugins/` for executables whose filenames encode refresh intervals (`name.10s.sh`, `name.5m.py`, etc.). Unmatched filenames are ignored. On first run the bundled `examples/plugins/` are copied in if the directory is empty.
 3. For each plugin, `PluginManager` schedules a refresh timer that invokes `PluginRunner`. The runner sets `SIDEWING=1`, `XBAR=1`, `SIDEWING_PLUGIN_PATH`, `SIDEWING_PLUGIN_DIR`, merges in values from the plugin's `<plugin>.vars.json` sidecar (managed by `VariablesStore`, derived from xbar `<xbar.var>` metadata), and runs the plugin with its own directory as cwd.
-4. `XbarParser` splits stdout on `---`: the first non-empty line before it becomes the bar title; lines after become menu items. `--` prefixes indent nested items. Pipe-delimited metadata supports `href=`, `shell=`, `paramN=`, `terminal=true`, `refresh=true`, `disabled=true`.
+4. `XbarParser` splits stdout on `---`: every non-empty line before it is a bar title (`ParsedPluginState.bar_items`, each with its own metadata); lines after become menu items. `BarWindow` shows several titles in turn on a 3-second timer. `--` prefixes indent nested items. Pipe-delimited metadata supports `href=`, `shell=`, `paramN=`, `terminal=true`, `refresh=true`, `disabled=true`, and `length=N` on title lines (the cut rule is `ParsedItem.display_title`).
 5. `MenuBuilder` turns the parsed model into a GTK popover menu; `ActionDispatcher` executes item actions (open URL, run shell command, trigger refresh). `terminal=true` launches the command inside a detected terminal emulator (`$TERMINAL`, then a fallback list: `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `alacritty`, `kitty`, `wezterm`, `foot`, `tilix`, `xterm`); the wrapper waits on Enter so the user can read output before the window closes. Each plugin popover ends with a footer separator + `Refresh` button + (when the plugin declares `<xbar.var>`) `Edit Variables…` button. Items whose only effect is `refresh=true` (no `shell=`/`href=`) are hidden — the footer covers them.
 6. `VariablesEditor` builds a generated form from `<xbar.var>` metadata: text fields for `string`/`number`, switch for `boolean`, dropdown for `select`. Variables whose name matches `TOKEN`/`SECRET`/`PASSWORD`/`API_KEY` are masked. Save writes via `VariablesStore.write_values` and triggers `plugin_manager.refresh_record`.
 7. `BarWindow` draws the bar, extends plugin/settings button hit targets to the top screen edge, and dismisses popovers on focus loss (X11 workaround). The app menu exposes: open plugins folder, toggle autostart, toggle reserve-space, reload.
