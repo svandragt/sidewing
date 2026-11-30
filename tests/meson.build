@@ -47,3 +47,27 @@ xbar_parser_test = executable(
 )
 
 test('xbar-parser', xbar_parser_test)
+
+plugin_json_source = configure_file(
+  input: '../src/plugin-json.vala',
+  output: 'plugin-json.vala',
+  copy: true,
+)
+
+plugin_json_test = executable(
+  'test-plugin-json',
+  [
+    files('test-plugin-json.vala'),
+    plugin_json_source,
+    xbar_parser_source,
+    models_source,
+  ],
+  dependencies: [
+    glib_dep,
+    gobject_dep,
+    gee_dep,
+    json_glib_dep,
+  ],
+)
+
+test('plugin-json', plugin_json_test)

@@ -32,7 +32,7 @@ Sidewing discovers and runs plugins, schedules refreshes from xbar-style filenam
 
 The implementation is narrower than the long-term spec.
 
-- X11 placement is implemented; Wayland support is not
+- The bar window is X11 only; on Wayland, plugin titles and menus appear in wingpanel through the Sidewing indicator (see [Display mode](#display-mode))
 - Unsupported xbar metadata is ignored
 - Only the first bar line is shown as the visible title
 - Maximized-window tracking, focus-loss menu dismissal, and reserve-space behavior are implemented for X11 only
@@ -132,6 +132,23 @@ keybinding or a script that has just installed a new plugin.
 Each plugin's own popover ends with a footer containing a **Refresh** button and, when the plugin declares variables, an **Edit Variables…** button that opens a generated form (see [Plugin Variables](#plugin-variables)).
 
 On X11, Sidewing also detects whether the selected monitor currently has a maximized window. That state is checked when the bar appears and then polled periodically so the bar can switch between its translucent and opaque styles as window state changes.
+
+## Display mode
+
+The bar window needs X11. On elementary OS with Wayland, the window manager cannot place it, so the plugin titles and menus appear in wingpanel instead, once the Sidewing wingpanel indicator is installed. Sidewing keeps running the plugins and handles every click.
+
+To choose where the titles appear, set `display_mode` in the `[general]` section of `~/.config/sidewing/config.ini`:
+
+```ini
+[general]
+display_mode=auto
+```
+
+- `auto` (default) shows the bar on X11. On Wayland, it hides the bar while the wingpanel indicator is running and shows it again when the indicator stops.
+- `bar` always shows the bar.
+- `indicator` never shows the bar. Sidewing keeps running in the background for the indicator.
+
+Restart Sidewing after you change the setting.
 
 ## Plugin Naming
 

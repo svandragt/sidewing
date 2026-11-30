@@ -46,6 +46,10 @@ namespace Sidewing {
         private uint maximized_window_poll_id = 0;
         private Gdk.X11.Display? configure_event_display = null;
         private ulong configure_event_handler_id = 0;
+        // The bar can be closed and recreated while the app runs; these handlers sit on longer-lived objects.
+        private ulong plugins_changed_handler_id = 0;
+        private ulong plugin_updated_handler_id = 0;
+        private ulong stacking_handler_id = 0;
 
         public BarWindow(
             Gtk.Application app,
@@ -119,6 +123,11 @@ namespace Sidewing {
             bind_window_state();
             bind_plugin_manager();
             sync_bar_background_mode();
+
+            // A bar created after the plugins started has no plugins_changed to wait for.
+            if (plugin_manager.get_records().size > 0) {
+                rebuild_items();
+            }
         }
 
         public void queue_placement() {
@@ -134,18 +143,13 @@ namespace Sidewing {
             });
         }
 
-        public void start_plugins() {
-            log_service.info("Starting plugin manager");
-            plugin_manager.start();
-        }
-
         private void bind_plugin_manager() {
-            plugin_manager.plugins_changed.connect(() => {
+            plugins_changed_handler_id = plugin_manager.plugins_changed.connect(() => {
                 log_service.info("plugins_changed received; rebuilding bar items");
                 rebuild_items();
             });
 
-            plugin_manager.plugin_updated.connect((record) => {
+            plugin_updated_handler_id = plugin_manager.plugin_updated.connect((record) => {
                 log_service.info(@"plugin_updated received for $(record.definition.filename)");
                 update_plugin_chip(record);
             });
@@ -166,12 +170,19 @@ namespace Sidewing {
                 }
             });
 
-            settings_store.stacking_preferences_changed.connect(() => {
+            stacking_handler_id = settings_store.stacking_preferences_changed.connect(() => {
                 log_service.info("Stacking preference changed; reapplying X11 placement");
                 queue_placement();
             });
 
             close_request.connect(() => {
+                SignalHandler.disconnect(plugin_manager, plugins_changed_handler_id);
+                SignalHandler.disconnect(plugin_manager, plugin_updated_handler_id);
+                SignalHandler.disconnect(settings_store, stacking_handler_id);
+                if (placement_idle_id != 0) {
+                    Source.remove(placement_idle_id);
+                    placement_idle_id = 0;
+                }
                 stop_all_title_rotations();
                 stop_configure_event_tracking();
                 stop_maximized_window_tracking();
@@ -960,20 +971,10 @@ namespace Sidewing {
             }
         }
 
-        private string title_label(PluginRecord record, string text) {
-            return text == "Sidewing" || text == "" ? record.definition.display_name : text;
-        }
-
         // One title shows without a timer. With several, a 3-second timer steps through them and keeps
         // running across plugin updates, so a plugin that refreshes faster than that still rotates.
         private void start_title_rotation(PluginRecord record, Gtk.Label label) {
-            var titles = new Gee.ArrayList<string>();
-            foreach (var item in record.state.bar_items) {
-                titles.add(title_label(record, item.display_title));
-            }
-            if (titles.size == 0) {
-                titles.add(title_label(record, record.state.visible_title));
-            }
+            var titles = record.get_display_titles();
 
             string path = record.definition.path;
             var rotation = title_rotations.get(path);

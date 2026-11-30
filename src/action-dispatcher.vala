@@ -3,11 +3,37 @@ namespace Sidewing {
 
     public class ActionDispatcher : Object {
         private Gtk.Application application;
+        private PluginManager plugin_manager;
         private LogService log_service;
 
-        public ActionDispatcher(Gtk.Application application, LogService log_service) {
+        public ActionDispatcher(Gtk.Application application, PluginManager plugin_manager, LogService log_service) {
             this.application = application;
+            this.plugin_manager = plugin_manager;
             this.log_service = log_service;
+        }
+
+        // What clicking a plugin menu item does, for the bar menu and the D-Bus interface alike.
+        public void activate_item(PluginRecord record, ParsedItem item) {
+            if (item.shell_command != null && item.shell_command != "") {
+                execute_command(
+                    item.shell_command,
+                    item.shell_params,
+                    Path.get_dirname(record.definition.path),
+                    item.terminal,
+                    () => {
+                        if (item.refresh) {
+                            plugin_manager.refresh_record(record);
+                        }
+                    }
+                );
+            } else if (item.href != null) {
+                open_uri(item.href);
+                if (item.refresh) {
+                    plugin_manager.refresh_record(record);
+                }
+            } else if (item.refresh) {
+                plugin_manager.refresh_record(record);
+            }
         }
 
         public void open_uri(string uri) {
