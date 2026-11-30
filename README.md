@@ -136,6 +136,7 @@ On X11, Sidewing also detects whether the selected monitor currently has a maxim
 ## Display mode
 
 The bar window needs X11. On elementary OS with Wayland, the window manager cannot place it, so the plugin titles and menus appear in wingpanel instead, once the Sidewing wingpanel indicator is installed. Sidewing keeps running the plugins and handles every click.
+For a native build, install the Wingpanel and GTK 3 development packages and configure Meson with `-Dindicator=enabled`. Meson installs the module into Wingpanel’s system indicator directory. It loads the next time Wingpanel starts. On a Debian-based Pantheon system with the Wingpanel development package available, build both packages with `dpkg-buildpackage -Ppkg.sidewing.indicator -us -uc -b`.
 
 To choose where the titles appear, set `display_mode` in the `[general]` section of `~/.config/sidewing/config.ini`:
 

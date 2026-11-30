@@ -2,3 +2,9 @@
 
 %:
 	dh $@ --buildsystem=meson
+
+override_dh_auto_configure:
+	dh_auto_configure -- -Dindicator=$(if $(filter pkg.sidewing.indicator,$(DEB_BUILD_PROFILES)),enabled,disabled)
+
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/tmp

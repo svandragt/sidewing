@@ -1,0 +1,1 @@
+option('indicator', type: 'feature', value: 'auto', description: 'Build the GTK 3 Wingpanel indicator')
