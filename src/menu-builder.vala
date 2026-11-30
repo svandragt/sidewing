@@ -23,7 +23,7 @@ namespace Sidewing {
             this.variables_editor = variables_editor;
         }
 
-        public Gtk.Widget build_plugin_menu(PluginRecord record) {
+        public Gtk.Popover build_plugin_menu(PluginRecord record) {
             var popover = new Gtk.Popover();
             popover.set_has_arrow(false);
             popover.set_autohide(false);
@@ -34,7 +34,7 @@ namespace Sidewing {
             return popover;
         }
 
-        public Gtk.Widget build_app_menu() {
+        public Gtk.Popover build_app_menu() {
             var popover = new Gtk.Popover();
             popover.set_has_arrow(false);
             popover.set_autohide(false);
