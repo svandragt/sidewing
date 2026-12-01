@@ -1,6 +1,6 @@
 private class SidewingIndicator : Wingpanel.Indicator {
     private Gtk.EventBox display = new Gtk.EventBox();
-    private Gtk.Box row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8);
+    private Gtk.Box row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12);
     private Gtk.Box menu = new Gtk.Box(Gtk.Orientation.VERTICAL, 4);
     private Gtk.ComboBoxText chooser = new Gtk.ComboBoxText();
     private Gtk.Stack pages = new Gtk.Stack();
@@ -33,6 +33,10 @@ private class SidewingIndicator : Wingpanel.Indicator {
             }
             return false;
         });
+        menu.margin = 8;
+        menu.width_request = 220;
+        pages.hhomogeneous = false;
+        pages.vhomogeneous = false;
         menu.add(chooser);
         var scroll = new Gtk.ScrolledWindow(null, null);
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
@@ -139,15 +143,17 @@ private class SidewingIndicator : Wingpanel.Indicator {
             titles.add(lines);
             rotates = rotates || lines.get_length() > 1;
             row.add(new Gtk.Label(null));
-            var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 2);
+            var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 4);
             append_items(page, items, id, 0);
-            page.add(new Gtk.Separator(Gtk.Orientation.HORIZONTAL));
+            var divider = new Gtk.Separator(Gtk.Orientation.HORIZONTAL);
+            divider.margin_top = 4;
+            page.add(divider);
             add_action(page, "Refresh", "Refresh", new Variant("(s)", id));
             if (flag(obj, "has_variables")) {
                 add_action(page, "Edit Variables…", "EditVariables", new Variant("(s)", id));
             }
             pages.add_named(page, id);
-            chooser.append(id, name);
+            chooser.append(id, name.replace("-", " ").replace("_", " "));
         }
         update_labels();
         if (!rotates) {
@@ -191,19 +197,28 @@ private class SidewingIndicator : Wingpanel.Indicator {
                 widget = add_action(box, title, "Activate", new Variant("(sss)", plugin, id, title));
             } else {
                 var label = new Gtk.Label(title);
-                label.xalign = 0;
+                style_menu_label(label, title);
+                label.margin_start = 6;
                 label.sensitive = !flag(obj, "disabled");
                 box.add(label);
                 widget = label;
             }
-            widget.margin_start = depth * 12;
+            widget.margin_start += depth * 12;
             var children = array_member(obj, "children");
             if (children != null) append_items(box, children, plugin, depth + 1);
         }
     }
 
+    private void style_menu_label(Gtk.Label label, string title) {
+        label.xalign = 0;
+        label.ellipsize = Pango.EllipsizeMode.END;
+        label.max_width_chars = 46;
+        label.tooltip_text = title;
+    }
+
     private Gtk.Button add_action(Gtk.Box page, string title, string method, Variant args) {
         var button = new Gtk.Button.with_label(title);
+        style_menu_label((Gtk.Label) button.get_child(), title);
         button.relief = Gtk.ReliefStyle.NONE;
         button.clicked.connect(() => {
             invoke.begin(method, args);
