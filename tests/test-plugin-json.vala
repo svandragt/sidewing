@@ -155,6 +155,12 @@ private void test_find_item_rejects_unknown_ids() {
 
 private int main(string[] args) {
     Test.init(ref args);
+    Test.add_func("/plugin-json/stale-action", () => {
+        var first = plugin_object(make_record("T\n---\nOpen | shell=tool param1=a"));
+        var second = plugin_object(make_record("T\n---\nOpen | shell=tool param1=b"));
+        assert(first.get_array_member("items").get_object_element(0).get_string_member("action_key") !=
+               second.get_array_member("items").get_object_element(0).get_string_member("action_key"));
+    });
     Test.add_func("/plugin-json/plugin-fields", test_plugin_fields);
     Test.add_func("/plugin-json/has-variables", test_has_variables);
     Test.add_func("/plugin-json/nested-items-get-path-ids", test_nested_items_get_path_ids);

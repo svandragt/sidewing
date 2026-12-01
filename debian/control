@@ -32,6 +32,7 @@ Package: sidewing-wingpanel-indicator
 Architecture: any
 Build-Profiles: <pkg.sidewing.indicator>
 Depends:
+ wingpanel,
  sidewing (= ${binary:Version}),
  ${shlibs:Depends},
  ${misc:Depends},
