@@ -23,7 +23,7 @@ namespace Sidewing {
             this.variables_editor = variables_editor;
         }
 
-        public Gtk.Widget build_plugin_menu(PluginRecord record) {
+        public Gtk.Popover build_plugin_menu(PluginRecord record) {
             var popover = new Gtk.Popover();
             popover.set_has_arrow(false);
             popover.set_autohide(false);
@@ -34,7 +34,7 @@ namespace Sidewing {
             return popover;
         }
 
-        public Gtk.Widget build_app_menu() {
+        public Gtk.Popover build_app_menu() {
             var popover = new Gtk.Popover();
             popover.set_has_arrow(false);
             popover.set_autohide(false);
@@ -67,7 +67,7 @@ namespace Sidewing {
 
             var visible_items = new Gee.ArrayList<ParsedItem>();
             foreach (var item in record.state.menu_items) {
-                if (is_plugin_refresh_only_item(item)) {
+                if (item.is_refresh_only) {
                     continue;
                 }
                 visible_items.add(item);
@@ -202,18 +202,6 @@ namespace Sidewing {
             popover.set_child(box);
         }
 
-        private bool is_plugin_refresh_only_item(ParsedItem item) {
-            if (item.kind != ParsedItemKind.MENU_ITEM) {
-                return false;
-            }
-            if (!item.refresh) {
-                return false;
-            }
-            bool has_action = (item.shell_command != null && item.shell_command != "")
-                || item.href != null;
-            return !has_action;
-        }
-
         private Gtk.Widget build_item_widget(PluginRecord record, ParsedItem item) {
             if (item.kind == ParsedItemKind.SEPARATOR) {
                 return new Gtk.Separator(Gtk.Orientation.HORIZONTAL);
@@ -239,26 +227,7 @@ namespace Sidewing {
 
             button.clicked.connect(() => {
                 dismiss_enclosing_popover(button);
-                if (item.shell_command != null && item.shell_command != "") {
-                    action_dispatcher.execute_command(
-                        item.shell_command,
-                        item.shell_params,
-                        Path.get_dirname(record.definition.path),
-                        item.terminal,
-                        () => {
-                            if (item.refresh) {
-                                plugin_manager.refresh_record(record);
-                            }
-                        }
-                    );
-                } else if (item.href != null) {
-                    action_dispatcher.open_uri(item.href);
-                    if (item.refresh) {
-                        plugin_manager.refresh_record(record);
-                    }
-                } else if (item.refresh) {
-                    plugin_manager.refresh_record(record);
-                }
+                action_dispatcher.activate_item(record, item);
             });
 
             return button;

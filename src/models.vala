@@ -128,6 +128,31 @@ namespace Sidewing {
         public Gee.ArrayList<string> shell_params { get; construct set; }
         public bool terminal { get; construct set; }
         public bool disabled { get; construct set; }
+        // Maximum characters to show; 0 means no limit.
+        public int length { get; construct set; }
+
+        public bool has_action {
+            get {
+                return (shell_command != null && shell_command != "") || href != null;
+            }
+        }
+
+        // Items whose only effect is refresh=true are hidden: the popover footer's Refresh covers them.
+        public bool is_refresh_only {
+            get {
+                return kind == ParsedItemKind.MENU_ITEM && refresh && !has_action;
+            }
+        }
+
+        public string display_title {
+            owned get {
+                if (length <= 0 || title.char_count() <= length) {
+                    return title;
+                }
+
+                return title.substring(0, title.index_of_nth_char(length)) + "…";
+            }
+        }
 
         public ParsedItem(
             ParsedItemKind kind,
@@ -138,7 +163,8 @@ namespace Sidewing {
             string? shell_command = null,
             Gee.ArrayList<string>? shell_params = null,
             bool terminal = false,
-            bool disabled = false
+            bool disabled = false,
+            int length = 0
         ) {
             Object(
                 kind: kind,
@@ -149,7 +175,8 @@ namespace Sidewing {
                 shell_command: shell_command,
                 shell_params: shell_params ?? new Gee.ArrayList<string>(),
                 terminal: terminal,
-                disabled: disabled
+                disabled: disabled,
+                length: length
             );
         }
     }
@@ -180,6 +207,22 @@ namespace Sidewing {
                 definition: definition,
                 state: new ParsedPluginState()
             );
+        }
+
+        // The titles the bar rotates through; the placeholder "Sidewing" and "" show the plugin name.
+        public Gee.ArrayList<string> get_display_titles() {
+            var titles = new Gee.ArrayList<string>();
+            foreach (var item in state.bar_items) {
+                titles.add(title_or_name(item.display_title));
+            }
+            if (titles.size == 0) {
+                titles.add(title_or_name(state.visible_title));
+            }
+            return titles;
+        }
+
+        private string title_or_name(string text) {
+            return text == "Sidewing" || text == "" ? definition.display_name : text;
         }
     }
 }

@@ -18,9 +18,9 @@ Sidewing discovers and runs plugins, schedules refreshes from xbar-style filenam
 
 - Scans a plugins directory for executable files with xbar-style refresh intervals such as `clock.5s.sh` or `disk.1m.py`
 - Runs each plugin on its own refresh schedule
-- Uses the first pre-`---` line as the visible bar label
+- Shows the pre-`---` lines as the bar label, one after another when there are several
 - Uses lines after `---` as menu items
-- Supports menu separators, disabled items, basic nested indentation, `href=...`, `shell=...`, `paramN=...`, and `refresh=true`
+- Supports menu separators, disabled items, basic nested indentation, `href=...`, `shell=...`, `paramN=...`, `refresh=true`, and `length=...`
 - Adds a right-aligned app menu with plugin-folder, desktop-entry, autostart, reserve-space, and refresh-all actions
 - Seeds the user plugin directory with bundled example plugins on first launch
 - Prefers a non-primary monitor and falls back to the primary monitor if needed
@@ -32,7 +32,7 @@ Sidewing discovers and runs plugins, schedules refreshes from xbar-style filenam
 
 The implementation is narrower than the long-term spec.
 
-- X11 placement is implemented; Wayland support is not
+- The bar window is X11 only; on Wayland, plugin titles and menus appear in wingpanel through the Sidewing indicator (see [Display mode](#display-mode))
 - Unsupported xbar metadata is ignored
 - Only the first bar line is shown as the visible title
 - Maximized-window tracking, focus-loss menu dismissal, and reserve-space behavior are implemented for X11 only
@@ -133,6 +133,24 @@ Each plugin's own popover ends with a footer containing a **Refresh** button and
 
 On X11, Sidewing also detects whether the selected monitor currently has a maximized window. That state is checked when the bar appears and then polled periodically so the bar can switch between its translucent and opaque styles as window state changes.
 
+## Display mode
+
+The bar window needs X11. On elementary OS with Wayland, the window manager cannot place it, so the plugin titles and menus appear in wingpanel instead, once the Sidewing wingpanel indicator is installed. Sidewing keeps running the plugins and handles every click.
+For a native build, install the Wingpanel and GTK 3 development packages and configure Meson with `-Dindicator=enabled`. Meson installs the module into Wingpanel’s system indicator directory. It loads the next time Wingpanel starts. On a Debian-based Pantheon system with the Wingpanel development package available, build both packages with `dpkg-buildpackage -Ppkg.sidewing.indicator -us -uc -b`.
+
+To choose where the titles appear, set `display_mode` in the `[general]` section of `~/.config/sidewing/config.ini`:
+
+```ini
+[general]
+display_mode=auto
+```
+
+- `auto` (default) shows the bar on X11. On Wayland, it hides the bar while the wingpanel indicator is running and shows it again when the indicator stops.
+- `bar` always shows the bar.
+- `indicator` never shows the bar. Sidewing keeps running in the background for the indicator.
+
+Restart Sidewing after you change the setting.
+
 ## Plugin Naming
 
 Plugins must be executable files whose filenames encode the refresh interval:
@@ -171,7 +189,10 @@ Disabled item | disabled=true
 
 Current behavior:
 
-- The first non-empty line before `---` becomes the bar title
+- Every non-empty line before `---` is a bar title, each with its own metadata
+- With several titles, the bar shows them in turn and switches every 3 seconds
+- One title shows without a timer
+- Output without `---` has no menu items, and every line is a title
 - Lines after `---` become menu items
 - `---` inside the menu becomes a separator
 - Leading `--` increases indentation depth for menu items
@@ -185,6 +206,7 @@ Currently recognized metadata:
 - `terminal=true` (runs the command inside a detected terminal emulator: honours `$TERMINAL`, then falls back through `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `alacritty`, `kitty`, `wezterm`, `foot`, `tilix`, `xterm`)
 - `refresh=true` (items whose only effect is `refresh=true` are hidden — the popover footer's Refresh button covers that case)
 - `disabled=true`
+- `length=N` (on a title line, shows at most `N` characters and adds `…` when the title is longer; counts characters, not bytes; ignored when `N` is not a positive whole number)
 
 Environment variables set for plugins:
 

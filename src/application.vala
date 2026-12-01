@@ -1,5 +1,7 @@
 namespace Sidewing {
     public class Application : Gtk.Application {
+        private const string INDICATOR_BUS_NAME = "com.vandragt.Sidewing.Indicator";
+
         private SettingsStore settings_store;
         private VariablesStore variables_store;
         private LogService log_service;
@@ -12,6 +14,10 @@ namespace Sidewing {
         private VariablesEditor variables_editor;
         private MenuBuilder menu_builder;
         private BarWindow? bar_window;
+        private bool holding = false;
+        private uint indicator_watch_id = 0;
+        private bool indicator_state_known = false;
+        private bool indicator_present = false;
 
         public Application() {
             Object(
@@ -24,21 +30,90 @@ namespace Sidewing {
             initialize_services();
             log_service.info("Application activate start");
 
-            if (bar_window == null) {
-                log_service.info("Creating bar window");
-                bar_window = new BarWindow(this, settings_store, monitor_manager, menu_builder, plugin_manager, log_service);
-            }
-
-            log_service.info("Presenting bar window");
-            bar_window.present();
-            log_service.info("Queueing X11 placement");
-            bar_window.queue_placement();
+            watch_indicator();
+            sync_bar_window();
             Idle.add(() => {
-                log_service.info("Starting plugins after initial present");
-                bar_window.start_plugins();
+                log_service.info("Starting plugins");
+                plugin_manager.start();
                 return Source.REMOVE;
             });
             log_service.info("Application activate end");
+        }
+
+        private bool is_wayland_display() {
+            var display = Gdk.Display.get_default();
+            return display != null && display.get_type().name() == "GdkWaylandDisplay";
+        }
+
+        // In auto mode the bar window only goes away when a wingpanel indicator owns its bus name,
+        // and only on Wayland, where the bar window cannot be placed.
+        private void watch_indicator() {
+            if (indicator_watch_id != 0 || settings_store.display_mode != DisplayMode.AUTO || !is_wayland_display()) {
+                return;
+            }
+
+            indicator_watch_id = Bus.watch_name(
+                BusType.SESSION,
+                INDICATOR_BUS_NAME,
+                BusNameWatcherFlags.NONE,
+                (connection, name, owner) => set_indicator_present(true),
+                (connection, name) => set_indicator_present(false)
+            );
+        }
+
+        private void set_indicator_present(bool present) {
+            if (indicator_state_known && indicator_present == present) {
+                return;
+            }
+            indicator_state_known = true;
+            indicator_present = present;
+            log_service.info(@"Indicator $(INDICATOR_BUS_NAME) is $(present ? "present" : "absent")");
+            sync_bar_window();
+        }
+
+        private bool should_show_bar() {
+            switch (settings_store.display_mode) {
+            case DisplayMode.BAR:
+                return true;
+            case DisplayMode.INDICATOR:
+                return false;
+            default:
+                if (!is_wayland_display()) {
+                    return true;
+                }
+                // Until the first answer from the bus, showing the bar would flash it over wingpanel.
+                return indicator_state_known && !indicator_present;
+            }
+        }
+
+        private void sync_bar_window() {
+            bool show_bar = should_show_bar();
+
+            // The app holds itself open while it has no bar window, which otherwise keeps it running.
+            if (!show_bar && !holding) {
+                hold();
+                holding = true;
+            }
+
+            if (show_bar) {
+                if (bar_window == null) {
+                    log_service.info(@"Display mode $(settings_store.display_mode.to_config_value()): creating bar window");
+                    bar_window = new BarWindow(this, settings_store, monitor_manager, menu_builder, plugin_manager, log_service);
+                }
+                log_service.info("Presenting bar window");
+                bar_window.present();
+                log_service.info("Queueing X11 placement");
+                bar_window.queue_placement();
+            } else if (bar_window != null) {
+                log_service.info(@"Display mode $(settings_store.display_mode.to_config_value()): closing bar window");
+                bar_window.close();
+                bar_window = null;
+            }
+
+            if (show_bar && holding) {
+                release();
+                holding = false;
+            }
         }
 
         private void initialize_services() {
@@ -68,7 +143,7 @@ namespace Sidewing {
                 xbar_parser,
                 log_service
             );
-            action_dispatcher = new ActionDispatcher(this, log_service);
+            action_dispatcher = new ActionDispatcher(this, plugin_manager, log_service);
             variables_editor = new VariablesEditor(variables_store, plugin_manager, log_service);
             menu_builder = new MenuBuilder(
                 this,
@@ -80,8 +155,25 @@ namespace Sidewing {
             );
             load_css();
             register_reload_action();
+            register_dbus_service();
 
-            log_service.info("Sidewing initialized");
+            log_service.info(@"Sidewing initialized (display_mode=$(settings_store.display_mode.to_config_value()))");
+        }
+
+        private void register_dbus_service() {
+            var connection = get_dbus_connection();
+            if (connection == null) {
+                log_service.warning("No session bus connection; the Sidewing D-Bus interface is unavailable");
+                return;
+            }
+
+            var service = new PluginsDBusService(this, plugin_manager, action_dispatcher, variables_editor, settings_store);
+            try {
+                connection.register_object(PluginsDBusService.OBJECT_PATH, service);
+                log_service.info(@"Registered D-Bus interface at $(PluginsDBusService.OBJECT_PATH)");
+            } catch (Error err) {
+                log_service.warning(@"Failed to register D-Bus interface: $(err.message)");
+            }
         }
 
         private void register_reload_action() {

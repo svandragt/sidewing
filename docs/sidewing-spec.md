@@ -144,7 +144,7 @@ Recommended MVP layout:
 - Each plugin shows only its current bar title
 - Clicking a plugin opens a menu below the bar
 
-If a plugin emits multiple pre-`---` lines, `Sidewing` should cycle them like xbar only if the implementation cost is reasonable. Otherwise, the first line is shown in MVP and cycling is deferred.
+If a plugin emits multiple pre-`---` lines, `Sidewing` cycles them every 3 seconds, like xbar.
 
 ## Monitor Placement
 
@@ -655,7 +655,7 @@ The MVP should include:
 ## Resolved MVP Decisions
 
 - `Sidewing` shows one visible bar title per plugin in MVP.
-- If a plugin emits multiple pre-`---` lines, the first line is used as the visible title in MVP.
+- If a plugin emits multiple pre-`---` lines, `Sidewing` cycles them every 3 seconds.
 - `alternate=true` is deferred and may be parsed as a no-op.
 - `terminal=true` launches commands inside a detected terminal emulator (`$TERMINAL` then a fallback list); falls back to non-terminal execution with a warning if none are present.
 - Invalid or non-executable plugins are ignored by the runtime and surfaced through logs/error UI rather than shown in the bar.

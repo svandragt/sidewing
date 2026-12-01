@@ -29,3 +29,8 @@ subdir('src')
 subdir('tests')
 subdir('data')
 subdir('examples')
+
+wingpanel_dep = dependency('wingpanel', required: get_option('indicator'))
+if wingpanel_dep.found()
+  subdir('indicator')
+endif

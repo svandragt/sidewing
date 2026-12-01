@@ -1,4 +1,22 @@
 namespace Sidewing {
+    private class TitleRotation {
+        public Gtk.Label label;
+        public Gee.ArrayList<string> titles;
+        public int index = 0;
+        public uint source_id = 0;
+
+        public TitleRotation(Gtk.Label label) {
+            this.label = label;
+        }
+
+        public void stop() {
+            if (source_id != 0) {
+                Source.remove(source_id);
+                source_id = 0;
+            }
+        }
+    }
+
     public class BarWindow : Gtk.ApplicationWindow {
         private SettingsStore settings_store;
         private MonitorManager monitor_manager;
@@ -21,12 +39,17 @@ namespace Sidewing {
         private Gtk.MenuButton settings_button;
         private Gee.ArrayList<Gtk.MenuButton> plugin_buttons;
         private Gee.HashMap<string, Gtk.MenuButton> buttons_by_plugin_path;
+        private Gee.HashMap<string, TitleRotation> title_rotations;
         private bool has_maximized_window_on_monitor = false;
         private bool has_x11_focus = false;
         private uint placement_idle_id = 0;
         private uint maximized_window_poll_id = 0;
         private Gdk.X11.Display? configure_event_display = null;
         private ulong configure_event_handler_id = 0;
+        // The bar can be closed and recreated while the app runs; these handlers sit on longer-lived objects.
+        private ulong plugins_changed_handler_id = 0;
+        private ulong plugin_updated_handler_id = 0;
+        private ulong stacking_handler_id = 0;
 
         public BarWindow(
             Gtk.Application app,
@@ -87,6 +110,7 @@ namespace Sidewing {
 
             plugin_buttons = new Gee.ArrayList<Gtk.MenuButton>();
             buttons_by_plugin_path = new Gee.HashMap<string, Gtk.MenuButton>();
+            title_rotations = new Gee.HashMap<string, TitleRotation>();
 
             bar_frame = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
             bar_frame.add_css_class("sidewing-bar");
@@ -99,6 +123,11 @@ namespace Sidewing {
             bind_window_state();
             bind_plugin_manager();
             sync_bar_background_mode();
+
+            // A bar created after the plugins started has no plugins_changed to wait for.
+            if (plugin_manager.get_records().size > 0) {
+                rebuild_items();
+            }
         }
 
         public void queue_placement() {
@@ -114,18 +143,13 @@ namespace Sidewing {
             });
         }
 
-        public void start_plugins() {
-            log_service.info("Starting plugin manager");
-            plugin_manager.start();
-        }
-
         private void bind_plugin_manager() {
-            plugin_manager.plugins_changed.connect(() => {
+            plugins_changed_handler_id = plugin_manager.plugins_changed.connect(() => {
                 log_service.info("plugins_changed received; rebuilding bar items");
                 rebuild_items();
             });
 
-            plugin_manager.plugin_updated.connect((record) => {
+            plugin_updated_handler_id = plugin_manager.plugin_updated.connect((record) => {
                 log_service.info(@"plugin_updated received for $(record.definition.filename)");
                 update_plugin_chip(record);
             });
@@ -146,12 +170,20 @@ namespace Sidewing {
                 }
             });
 
-            settings_store.stacking_preferences_changed.connect(() => {
+            stacking_handler_id = settings_store.stacking_preferences_changed.connect(() => {
                 log_service.info("Stacking preference changed; reapplying X11 placement");
                 queue_placement();
             });
 
             close_request.connect(() => {
+                SignalHandler.disconnect(plugin_manager, plugins_changed_handler_id);
+                SignalHandler.disconnect(plugin_manager, plugin_updated_handler_id);
+                SignalHandler.disconnect(settings_store, stacking_handler_id);
+                if (placement_idle_id != 0) {
+                    Source.remove(placement_idle_id);
+                    placement_idle_id = 0;
+                }
+                stop_all_title_rotations();
                 stop_configure_event_tracking();
                 stop_maximized_window_tracking();
                 return false;
@@ -167,6 +199,7 @@ namespace Sidewing {
 
         private void rebuild_items() {
             log_service.info("Rebuilding all bar items");
+            stop_all_title_rotations();
             plugin_buttons.clear();
             buttons_by_plugin_path.clear();
 
@@ -192,11 +225,6 @@ namespace Sidewing {
 
         private void append_plugin_chip(PluginRecord record) {
             var button = new Gtk.MenuButton();
-            string label = record.state.visible_title;
-            if (label == "Sidewing" || label == "") {
-                label = record.definition.display_name;
-            }
-
             button.valign = Gtk.Align.FILL;
             button.add_css_class("flat");
             button.add_css_class("sidewing-item");
@@ -206,11 +234,12 @@ namespace Sidewing {
             button.set_direction(Gtk.ArrowType.NONE);
             button.set_popover(menu_builder.build_plugin_menu(record));
 
-            var title = new Gtk.Label(label);
+            var title = new Gtk.Label("");
             title.add_css_class("sidewing-item-label");
             title.add_css_class("composited-indicator-label");
             title.ellipsize = Pango.EllipsizeMode.END;
             button.set_child(title);
+            start_title_rotation(record, title);
 
             var click = new Gtk.GestureClick();
             click.set_button(Gdk.BUTTON_PRIMARY);
@@ -942,6 +971,40 @@ namespace Sidewing {
             }
         }
 
+        // One title shows without a timer. With several, a 3-second timer steps through them and keeps
+        // running across plugin updates, so a plugin that refreshes faster than that still rotates.
+        private void start_title_rotation(PluginRecord record, Gtk.Label label) {
+            var titles = record.get_display_titles();
+
+            string path = record.definition.path;
+            var rotation = title_rotations.get(path);
+            if (rotation == null) {
+                rotation = new TitleRotation(label);
+                title_rotations.set(path, rotation);
+            }
+
+            rotation.titles = titles;
+            rotation.index %= titles.size;
+            label.set_label(titles.get(rotation.index));
+
+            if (titles.size < 2) {
+                rotation.stop();
+            } else if (rotation.source_id == 0) {
+                rotation.source_id = Timeout.add_seconds(3, () => {
+                    rotation.index = (rotation.index + 1) % rotation.titles.size;
+                    rotation.label.set_label(rotation.titles.get(rotation.index));
+                    return Source.CONTINUE;
+                });
+            }
+        }
+
+        private void stop_all_title_rotations() {
+            foreach (var rotation in title_rotations.values) {
+                rotation.stop();
+            }
+            title_rotations.clear();
+        }
+
         private void update_plugin_chip(PluginRecord record) {
             log_service.info(@"Updating bar item in place for $(record.definition.filename)");
             var button = buttons_by_plugin_path.get(record.definition.path);
@@ -951,15 +1014,9 @@ namespace Sidewing {
                 return;
             }
 
-            string label = record.state.visible_title;
-            if (label == "Sidewing" || label == "") {
-                label = record.definition.display_name;
-            }
-
-            var child = button.get_child();
-            var title = child as Gtk.Label;
+            var title = button.get_child() as Gtk.Label;
             if (title != null) {
-                title.set_label(label);
+                start_title_rotation(record, title);
             }
 
             var popover = button.get_popover();

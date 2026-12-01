@@ -1,4 +1,37 @@
 namespace Sidewing {
+    public enum DisplayMode {
+        AUTO,
+        BAR,
+        INDICATOR;
+
+        public string to_config_value() {
+            switch (this) {
+            case BAR:
+                return "bar";
+            case INDICATOR:
+                return "indicator";
+            default:
+                return "auto";
+            }
+        }
+
+        public static bool try_parse(string value, out DisplayMode mode) {
+            mode = AUTO;
+            switch (value) {
+            case "auto":
+                return true;
+            case "bar":
+                mode = BAR;
+                return true;
+            case "indicator":
+                mode = INDICATOR;
+                return true;
+            default:
+                return false;
+            }
+        }
+    }
+
     public class SettingsStore : Object {
         public string config_dir { get; private set; }
         public string config_path { get; private set; }
@@ -7,6 +40,7 @@ namespace Sidewing {
         public string? selected_monitor_id { get; set; }
         public int bar_height { get; set; default = 32; }
         public bool reserve_space_for_maximized_windows { get; private set; default = false; }
+        public DisplayMode display_mode { get; private set; default = DisplayMode.AUTO; }
 
         public signal void stacking_preferences_changed();
 
@@ -69,6 +103,16 @@ namespace Sidewing {
                         "reserve_space_for_maximized_windows"
                     );
                 }
+
+                if (key_file.has_key("general", "display_mode")) {
+                    string value = key_file.get_string("general", "display_mode").strip().down();
+                    DisplayMode mode;
+                    if (DisplayMode.try_parse(value, out mode)) {
+                        display_mode = mode;
+                    } else {
+                        warning("Unknown display_mode '%s' in %s; using auto", value, config_path);
+                    }
+                }
             } catch (FileError err) {
                 // Missing config file is expected on first launch.
             } catch (Error err) {
@@ -99,6 +143,7 @@ namespace Sidewing {
                 var key_file = new KeyFile();
                 key_file.set_string("general", "plugins_dir", plugins_dir);
                 key_file.set_integer("general", "bar_height", bar_height);
+                key_file.set_string("general", "display_mode", display_mode.to_config_value());
                 key_file.set_boolean(
                     "general",
                     "reserve_space_for_maximized_windows",
