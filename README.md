@@ -34,7 +34,6 @@ The implementation is narrower than the long-term spec.
 
 - The bar window is X11 only; on Wayland, plugin titles and menus appear in wingpanel through the Sidewing indicator (see [Display mode](#display-mode))
 - Unsupported xbar metadata is ignored
-- Only the first bar line is shown as the visible title
 - Maximized-window tracking, focus-loss menu dismissal, and reserve-space behavior are implemented for X11 only
 
 ## Install
@@ -206,7 +205,7 @@ Currently recognized metadata:
 - `terminal=true` (runs the command inside a detected terminal emulator: honours `$TERMINAL`, then falls back through `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `alacritty`, `kitty`, `wezterm`, `foot`, `tilix`, `xterm`)
 - `refresh=true` (items whose only effect is `refresh=true` are hidden — the popover footer's Refresh button covers that case)
 - `disabled=true`
-- `length=N` (on a title line, shows at most `N` characters and adds `…` when the title is longer; counts characters, not bytes; ignored when `N` is not a positive whole number)
+- `length=N` (on a title line, keeps the first `N` characters and adds `…` when the title is longer; counts characters, not bytes; ignored when `N` is not a positive whole number)
 
 Environment variables set for plugins:
 

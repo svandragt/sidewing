@@ -167,7 +167,9 @@ namespace Sidewing {
                 return;
             }
 
-            var service = new PluginsDBusService(this, plugin_manager, action_dispatcher, variables_editor, settings_store);
+            var service = new PluginsDBusService(this, plugin_manager, action_dispatcher, variables_editor, settings_store,
+                settings_store.display_mode == DisplayMode.INDICATOR ||
+                (settings_store.display_mode == DisplayMode.AUTO && is_wayland_display()));
             try {
                 connection.register_object(PluginsDBusService.OBJECT_PATH, service);
                 log_service.info(@"Registered D-Bus interface at $(PluginsDBusService.OBJECT_PATH)");

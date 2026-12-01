@@ -94,7 +94,7 @@ private class SidewingIndicator : Wingpanel.Indicator {
         uint request = ++generation;
         try {
             var reply = yield bus.call(owner, "/com/vandragt/Sidewing",
-                "com.vandragt.Sidewing.Plugins", "GetPlugins", null, new VariantType("(s)"),
+                "com.vandragt.Sidewing.Plugins", "GetIndicatorPlugins", null, new VariantType("(s)"),
                 DBusCallFlags.NO_AUTO_START, 5000);
             if (generation != request) return;
             var parser = new Json.Parser();
@@ -193,8 +193,9 @@ private class SidewingIndicator : Wingpanel.Indicator {
             }
             if (kind != "text" || title == null || id == null) continue;
             Gtk.Widget widget;
-            if (flag(obj, "actionable") && !flag(obj, "disabled")) {
-                widget = add_action(box, title, "Activate", new Variant("(sss)", plugin, id, title));
+            var key = string_member(obj, "action_key");
+            if (key != null && flag(obj, "actionable") && !flag(obj, "disabled")) {
+                widget = add_action(box, title, "Activate", new Variant("(sss)", plugin, id, key));
             } else {
                 var label = new Gtk.Label(title);
                 style_menu_label(label, title);
