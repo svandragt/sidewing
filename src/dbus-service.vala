@@ -11,6 +11,9 @@ namespace Sidewing {
         private VariablesEditor variables_editor;
         private SettingsStore settings_store;
 
+        private string snapshot;
+        private bool indicator_enabled;
+
         public signal void changed();
 
         public PluginsDBusService(
@@ -18,7 +21,8 @@ namespace Sidewing {
             PluginManager plugin_manager,
             ActionDispatcher action_dispatcher,
             VariablesEditor variables_editor,
-            SettingsStore settings_store
+            SettingsStore settings_store,
+            bool indicator_enabled
         ) {
             this.application = application;
             this.plugin_manager = plugin_manager;
@@ -26,23 +30,37 @@ namespace Sidewing {
             this.variables_editor = variables_editor;
             this.settings_store = settings_store;
 
-            plugin_manager.plugins_changed.connect(() => changed());
-            plugin_manager.plugin_updated.connect((record) => changed());
+            this.indicator_enabled = indicator_enabled;
+            snapshot = PluginJson.serialize(plugin_manager.get_records());
+            plugin_manager.plugins_changed.connect(update_snapshot);
+            plugin_manager.plugin_updated.connect((record) => update_snapshot());
+        }
+
+        private void update_snapshot() {
+            string next = PluginJson.serialize(plugin_manager.get_records());
+            if (snapshot != next) {
+                snapshot = next;
+                changed();
+            }
         }
 
         public string get_plugins() throws DBusError, IOError {
-            return PluginJson.serialize(plugin_manager.get_records());
+            return snapshot;
         }
 
-        // Item ids are indices, so the caller also sends the title it showed; a refresh in between
+        public string get_indicator_plugins() throws DBusError, IOError {
+            return indicator_enabled ? snapshot : "[]";
+        }
+
+        // Item ids are indices, so the caller also sends the action fingerprint it received; a refresh in between
         // that moved items must not run a different item's action.
-        public void activate(string plugin_id, string item_id, string title) throws DBusError, IOError {
+        public void activate(string plugin_id, string item_id, string action_key) throws DBusError, IOError {
             var record = find_record(plugin_id);
             var item = PluginJson.find_item(record, item_id);
             if (item == null) {
                 throw new DBusError.INVALID_ARGS("Unknown item: %s", item_id);
             }
-            if (item.title != title) {
+            if (PluginJson.action_key(item) != action_key) {
                 throw new DBusError.INVALID_ARGS("Item %s changed since the menu was built", item_id);
             }
             if (item.kind == ParsedItemKind.SEPARATOR || item.disabled) {

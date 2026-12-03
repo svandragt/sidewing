@@ -86,7 +86,19 @@ namespace Sidewing {
             return roots;
         }
 
-        // A hidden item's children take its place, as they do in the bar menu.
+        public static string action_key(ParsedItem item) {
+            var fields = new Gee.ArrayList<string>();
+            fields.add(item.title);
+            fields.add(item.href ?? "");
+            fields.add(item.shell_command ?? "");
+            fields.add(item.terminal.to_string());
+            fields.add(item.refresh.to_string());
+            fields.add_all(item.shell_params);
+            var value = new Variant.strv(fields.to_array());
+            return Checksum.compute_for_string(ChecksumType.SHA256, value.print(true));
+        }
+
+        // Promote children of hidden items into the containing JSON array.
         private static void add_nodes(Json.Builder builder, Gee.List<MenuNode> nodes) {
             foreach (var node in nodes) {
                 var item = node.item;
@@ -104,6 +116,9 @@ namespace Sidewing {
                 builder.set_member_name("actionable").add_boolean_value(
                     !separator && !item.disabled && item.has_action
                 );
+                if (item.has_action && !item.disabled && !separator) {
+                    builder.set_member_name("action_key").add_string_value(action_key(item));
+                }
                 builder.set_member_name("children").begin_array();
                 add_nodes(builder, node.children);
                 builder.end_array();
