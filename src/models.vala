@@ -130,6 +130,9 @@ namespace Sidewing {
         public bool disabled { get; construct set; }
         // Maximum characters to show; 0 means no limit.
         public int length { get; construct set; }
+        public string? icon { get; construct set; }
+        // Only "warning" or "error"; the parser drops anything else.
+        public string? color { get; construct set; }
 
         public bool has_action {
             get {
@@ -164,7 +167,9 @@ namespace Sidewing {
             Gee.ArrayList<string>? shell_params = null,
             bool terminal = false,
             bool disabled = false,
-            int length = 0
+            int length = 0,
+            string? icon = null,
+            string? color = null
         ) {
             Object(
                 kind: kind,
@@ -176,7 +181,9 @@ namespace Sidewing {
                 shell_params: shell_params ?? new Gee.ArrayList<string>(),
                 terminal: terminal,
                 disabled: disabled,
-                length: length
+                length: length,
+                icon: icon,
+                color: color
             );
         }
     }
@@ -209,20 +216,44 @@ namespace Sidewing {
             );
         }
 
-        // The titles the bar rotates through; the placeholder "Sidewing" and "" show the plugin name.
+        // The titles the bar rotates through; the placeholder "Sidewing" and "" without an icon show the plugin name.
         public Gee.ArrayList<string> get_display_titles() {
             var titles = new Gee.ArrayList<string>();
             foreach (var item in state.bar_items) {
-                titles.add(title_or_name(item.display_title));
+                titles.add(title_or_name(item.display_title, item.icon));
             }
             if (titles.size == 0) {
-                titles.add(title_or_name(state.visible_title));
+                titles.add(title_or_name(state.visible_title, null));
             }
             return titles;
         }
 
-        private string title_or_name(string text) {
-            return text == "Sidewing" || text == "" ? definition.display_name : text;
+        // Same length and order as get_display_titles(); null where a title has no icon.
+        public Gee.ArrayList<string?> get_display_icons() {
+            var icons = new Gee.ArrayList<string?>();
+            foreach (var item in state.bar_items) {
+                icons.add(item.icon);
+            }
+            if (icons.size == 0) {
+                icons.add(null);
+            }
+            return icons;
+        }
+
+        // Same length and order as get_display_titles(); null where a title has no colour.
+        public Gee.ArrayList<string?> get_display_colors() {
+            var colors = new Gee.ArrayList<string?>();
+            foreach (var item in state.bar_items) {
+                colors.add(item.color);
+            }
+            if (colors.size == 0) {
+                colors.add(null);
+            }
+            return colors;
+        }
+
+        private string title_or_name(string text, string? icon) {
+            return text == "Sidewing" || (text == "" && icon == null) ? definition.display_name : text;
         }
     }
 }

@@ -9,14 +9,14 @@
 set -eu
 
 if ! command -v gh >/dev/null 2>&1; then
-    echo "PRs: n/a"
+    echo "n/a | icon=emblem-git-modified-symbolic"
     echo "---"
     echo "GitHub CLI (gh) is required | color=red"
     exit 0
 fi
 
 if ! gh auth status >/dev/null 2>&1; then
-    echo "PRs: n/a"
+    echo "n/a | icon=emblem-git-modified-symbolic"
     echo "---"
     echo "Run gh auth login | color=red"
     exit 0
@@ -29,13 +29,13 @@ count="$(
 )"
 
 if [ -z "$count" ]; then
-    echo "PRs: n/a"
+    echo "n/a | icon=emblem-git-modified-symbolic"
     echo "---"
     echo "Unable to query GitHub PRs | color=red"
     exit 0
 fi
 
-echo "PRs: $count"
+echo "$count | icon=emblem-git-modified-symbolic"
 echo "---"
 echo "Open assigned PRs: $count"
 echo "Open GitHub PR dashboard | href=https://github.com/pulls/assigned"

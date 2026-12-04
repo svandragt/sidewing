@@ -57,6 +57,8 @@ namespace Sidewing {
             bool terminal = false;
             bool disabled = false;
             int length = 0;
+            string? icon = null;
+            string? color = null;
 
             foreach (string token in tokenize_metadata(metadata)) {
                 if (token == "") {
@@ -92,6 +94,13 @@ namespace Sidewing {
                         length = 0;
                     }
                     break;
+                case "icon":
+                    icon = value != "" ? value : null;
+                    break;
+                case "color":
+                    // An allow-list, so arbitrary strings never reach a CSS class.
+                    color = value == "warning" || value == "error" ? value : null;
+                    break;
                 default:
                     if (key.has_prefix("param")) {
                         int index = int.parse(key.substring(5));
@@ -118,7 +127,9 @@ namespace Sidewing {
                 ordered_params,
                 terminal,
                 disabled,
-                length
+                length,
+                icon,
+                color
             );
         }
 

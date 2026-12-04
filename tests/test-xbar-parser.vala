@@ -68,6 +68,54 @@ private void test_output_without_separator_is_all_title_lines() {
     assert_cmpstr(state.bar_items.get(2).display_title, CompareOperator.EQ, "charlie");
 }
 
+private void test_icon_and_color_are_parsed_on_title_and_menu_lines() {
+    var state = parse("Disk | icon=drive-harddisk-symbolic color=warning\n---\nItem | icon=go-next-symbolic color=error");
+
+    var bar = state.bar_items.get(0);
+    assert_cmpstr(bar.title, CompareOperator.EQ, "Disk");
+    assert_cmpstr(bar.icon, CompareOperator.EQ, "drive-harddisk-symbolic");
+    assert_cmpstr(bar.color, CompareOperator.EQ, "warning");
+    var menu = state.menu_items.get(0);
+    assert_cmpstr(menu.icon, CompareOperator.EQ, "go-next-symbolic");
+    assert_cmpstr(menu.color, CompareOperator.EQ, "error");
+}
+
+private void test_lines_without_icon_or_color_have_none() {
+    var item = parse("Hi | length=5").bar_items.get(0);
+
+    assert_null(item.icon);
+    assert_null(item.color);
+}
+
+private void test_color_other_than_warning_or_error_is_dropped() {
+    string[] values = { "red", "#fff", "Warning", "warning2", "" };
+    foreach (string value in values) {
+        var item = parse(@"Hi | icon=x color=$(value)").bar_items.get(0);
+        assert_null(item.color);
+        assert_cmpstr(item.icon, CompareOperator.EQ, "x");
+    }
+}
+
+private void test_icon_and_color_accept_quoted_values() {
+    var item = parse("Hi | icon=\"drive-harddisk-symbolic\" color=\"error\"").bar_items.get(0);
+
+    assert_cmpstr(item.icon, CompareOperator.EQ, "drive-harddisk-symbolic");
+    assert_cmpstr(item.color, CompareOperator.EQ, "error");
+}
+
+private void test_empty_icon_is_ignored() {
+    assert_null(parse("Hi | icon=\"\"").bar_items.get(0).icon);
+    assert_null(parse("Hi | icon=").bar_items.get(0).icon);
+}
+
+private void test_icon_only_line_is_a_bar_item_with_empty_title() {
+    var state = parse("| icon=network-workgroup-symbolic\n---\nItem");
+
+    assert_cmpint(state.bar_items.size, CompareOperator.EQ, 1);
+    assert_cmpstr(state.bar_items.get(0).title, CompareOperator.EQ, "");
+    assert_cmpstr(state.bar_items.get(0).icon, CompareOperator.EQ, "network-workgroup-symbolic");
+}
+
 private int main(string[] args) {
     Test.init(ref args);
     Test.add_func("/xbar-parser/length-cuts-and-adds-ellipsis", test_length_cuts_and_adds_ellipsis);
@@ -78,5 +126,11 @@ private int main(string[] args) {
     Test.add_func("/xbar-parser/several-titles", test_several_titles_keep_order_and_own_metadata);
     Test.add_func("/xbar-parser/single-title", test_single_title_still_works);
     Test.add_func("/xbar-parser/no-separator", test_output_without_separator_is_all_title_lines);
+    Test.add_func("/xbar-parser/icon-and-color", test_icon_and_color_are_parsed_on_title_and_menu_lines);
+    Test.add_func("/xbar-parser/no-icon-or-color", test_lines_without_icon_or_color_have_none);
+    Test.add_func("/xbar-parser/color-allow-list", test_color_other_than_warning_or_error_is_dropped);
+    Test.add_func("/xbar-parser/icon-and-color-quoted", test_icon_and_color_accept_quoted_values);
+    Test.add_func("/xbar-parser/empty-icon-ignored", test_empty_icon_is_ignored);
+    Test.add_func("/xbar-parser/icon-only-line", test_icon_only_line_is_a_bar_item_with_empty_title);
     return Test.run();
 }

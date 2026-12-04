@@ -18,9 +18,31 @@ namespace Sidewing {
                 builder.begin_object();
                 builder.set_member_name("id").add_string_value(record.definition.path);
                 builder.set_member_name("name").add_string_value(record.definition.display_name);
+                var titles = record.get_display_titles();
+                var icons = record.get_display_icons();
+                var colors = record.get_display_colors();
+                // An icon-only title carries the plugin name: an indicator without icon support would show no text.
                 builder.set_member_name("titles").begin_array();
-                foreach (string title in record.get_display_titles()) {
-                    builder.add_string_value(title);
+                for (int i = 0; i < titles.size; i++) {
+                    builder.add_string_value(
+                        is_icon_only(titles.get(i), icons.get(i)) ? record.definition.display_name : titles.get(i)
+                    );
+                }
+                builder.end_array();
+                // Parallel to "titles"; old indicators ignore it.
+                builder.set_member_name("title_styles").begin_array();
+                for (int i = 0; i < icons.size; i++) {
+                    builder.begin_object();
+                    if (icons.get(i) != null) {
+                        builder.set_member_name("icon").add_string_value(icons.get(i));
+                    }
+                    if (is_icon_only(titles.get(i), icons.get(i))) {
+                        builder.set_member_name("icon_only").add_boolean_value(true);
+                    }
+                    if (colors.get(i) != null) {
+                        builder.set_member_name("color").add_string_value(colors.get(i));
+                    }
+                    builder.end_object();
                 }
                 builder.end_array();
                 builder.set_member_name("has_variables").add_boolean_value(
@@ -36,6 +58,10 @@ namespace Sidewing {
             var generator = new Json.Generator();
             generator.root = builder.get_root();
             return generator.to_data(null);
+        }
+
+        private static bool is_icon_only(string title, string? icon) {
+            return title == "" && icon != null;
         }
 
         // Resolves an item id from serialize(); null when the id does not name an item.
