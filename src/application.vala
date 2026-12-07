@@ -89,6 +89,12 @@ namespace Sidewing {
         private void sync_bar_window() {
             bool show_bar = should_show_bar();
 
+            // Plugins read SIDEWING_DISPLAY, so rerun them when it changes to update their titles.
+            if (plugin_runner.indicator_active == show_bar) {
+                plugin_runner.indicator_active = !show_bar;
+                plugin_manager.refresh_all();
+            }
+
             // The app holds itself open while it has no bar window, which otherwise keeps it running.
             if (!show_bar && !holding) {
                 hold();
