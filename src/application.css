@@ -140,3 +140,13 @@ popover contents,
 .warning {
     color: #ffb36b;
 }
+
+window.sidewing-window .sidewing-bar .composited-indicator .sidewing-warning label,
+window.sidewing-window .sidewing-bar .composited-indicator .sidewing-warning image {
+    color: #fff394;
+}
+
+window.sidewing-window .sidewing-bar .composited-indicator .sidewing-error label,
+window.sidewing-window .sidewing-bar .composited-indicator .sidewing-error image {
+    color: #ed5353;
+}

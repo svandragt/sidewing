@@ -5,6 +5,8 @@ private class SidewingIndicator : Wingpanel.Indicator {
     private Gtk.ComboBoxText chooser = new Gtk.ComboBoxText();
     private Gtk.Stack pages = new Gtk.Stack();
     private Gee.ArrayList<Json.Array> titles = new Gee.ArrayList<Json.Array>();
+    private Gee.ArrayList<Json.Array?> styles = new Gee.ArrayList<Json.Array?>();
+    private Gtk.CssProvider? palette;
     private DBusConnection? bus;
     private string? owner;
     private uint subscription;
@@ -21,11 +23,11 @@ private class SidewingIndicator : Wingpanel.Indicator {
             int origin_x, origin_y;
             display.get_window().get_origin(out origin_x, out origin_y);
             int index = 0;
-            foreach (var label in row.get_children()) {
+            foreach (var item in row.get_children()) {
                 int x, y;
-                if (label.translate_coordinates(display, 0, 0, out x, out y) &&
+                if (item.translate_coordinates(display, 0, 0, out x, out y) &&
                     event.x_root >= origin_x + x &&
-                    event.x_root < origin_x + x + label.get_allocated_width()) {
+                    event.x_root < origin_x + x + item.get_allocated_width()) {
                     chooser.active = index;
                     break;
                 }
@@ -88,6 +90,23 @@ private class SidewingIndicator : Wingpanel.Indicator {
         foreach (var child in pages.get_children()) child.destroy();
         chooser.remove_all();
         titles.clear();
+        styles.clear();
+    }
+
+    private void install_palette() {
+        Gdk.RGBA warn, alert;
+        var context = display.get_style_context();
+        if (!context.lookup_color("warning_color", out warn)) warn.parse("#fff394");
+        if (!context.lookup_color("error_color", out alert)) alert.parse("#ed5353");
+        palette = new Gtk.CssProvider();
+        try {
+            palette.load_from_data(".sidewing-warning label, .sidewing-warning image { color: %s; } ".printf(warn.to_string()) +
+                ".sidewing-error label, .sidewing-error image { color: %s; }".printf(alert.to_string()));
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), palette,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        } catch (Error e) {
+            warning("Sidewing colours unavailable: %s", e.message);
+        }
     }
 
     private async void reload() {
@@ -124,6 +143,7 @@ private class SidewingIndicator : Wingpanel.Indicator {
 
     private void rebuild(Json.Array plugins) {
         string? selected = chooser.active_id;
+        if (palette == null) install_palette();
         clear_widgets();
         bool rotates = false;
         foreach (var node in plugins.get_elements()) {
@@ -141,8 +161,16 @@ private class SidewingIndicator : Wingpanel.Indicator {
             }
             if (!valid) continue;
             titles.add(lines);
+            styles.add(array_member(obj, "title_styles"));
             rotates = rotates || lines.get_length() > 1;
-            row.add(new Gtk.Label(null));
+            var item = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+            var icon = new Gtk.Image();
+            var label = new Gtk.Label(null);
+            icon.no_show_all = true;
+            label.no_show_all = true;
+            item.add(icon);
+            item.add(label);
+            row.add(item);
             var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 4);
             append_items(page, items, id, 0);
             var divider = new Gtk.Separator(Gtk.Orientation.HORIZONTAL);
@@ -175,8 +203,31 @@ private class SidewingIndicator : Wingpanel.Indicator {
     private void update_labels() {
         int index = 0;
         foreach (var child in row.get_children()) {
-            var lines = titles[index++];
-            ((Gtk.Label) child).label = lines.get_string_element(tick % lines.get_length());
+            var lines = titles[index];
+            var styles_for_plugin = styles[index++];
+            var position = tick % lines.get_length();
+            string? icon_name = null;
+            string? color = null;
+            bool icon_only = false;
+            if (styles_for_plugin != null && position < styles_for_plugin.get_length() &&
+                styles_for_plugin.get_element(position).get_node_type() == Json.NodeType.OBJECT) {
+                var style = styles_for_plugin.get_object_element(position);
+                icon_name = string_member(style, "icon");
+                color = string_member(style, "color");
+                icon_only = icon_name != null && flag(style, "icon_only");
+            }
+            var parts = ((Gtk.Box) child).get_children();
+            var icon = (Gtk.Image) parts.nth_data(0);
+            var label = (Gtk.Label) parts.nth_data(1);
+            var text = lines.get_string_element(position);
+            label.label = text;
+            label.visible = text != "" && !icon_only;
+            if (icon_name != null) icon.set_from_icon_name(icon_name, Gtk.IconSize.MENU);
+            icon.visible = icon_name != null;
+            var classes = child.get_style_context();
+            classes.remove_class("sidewing-warning");
+            classes.remove_class("sidewing-error");
+            if (color == "warning" || color == "error") classes.add_class("sidewing-" + color);
         }
     }
 
@@ -248,6 +299,9 @@ private class SidewingIndicator : Wingpanel.Indicator {
         Bus.unwatch_name(watch);
         Bus.unown_name(presence);
         disconnect_service();
+        if (palette != null) {
+            Gtk.StyleContext.remove_provider_for_screen(Gdk.Screen.get_default(), palette);
+        }
     }
 }
 

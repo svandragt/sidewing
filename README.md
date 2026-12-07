@@ -20,7 +20,7 @@ Sidewing discovers and runs plugins, schedules refreshes from xbar-style filenam
 - Runs each plugin on its own refresh schedule
 - Shows the pre-`---` lines as the bar label, one after another when there are several
 - Uses lines after `---` as menu items
-- Supports menu separators, disabled items, basic nested indentation, `href=...`, `shell=...`, `paramN=...`, `refresh=true`, and `length=...`
+- Supports menu separators, disabled items, basic nested indentation, `href=...`, `shell=...`, `paramN=...`, `refresh=true`, `length=...`, and, on bar titles, `icon=...` and `color=warning|error`
 - Adds a right-aligned app menu with plugin-folder, desktop-entry, autostart, reserve-space, and refresh-all actions
 - Seeds the user plugin directory with bundled example plugins on first launch
 - Prefers a non-primary monitor and falls back to the primary monitor if needed
@@ -206,6 +206,8 @@ Currently recognized metadata:
 - `refresh=true` (items whose only effect is `refresh=true` are hidden — the popover footer's Refresh button covers that case)
 - `disabled=true`
 - `length=N` (on a title line, keeps the first `N` characters and adds `…` when the title is longer; counts characters, not bytes; ignored when `N` is not a positive whole number)
+- `icon=NAME` (on a title line, shows the symbolic icon `NAME` from your icon theme, such as `drive-harddisk-symbolic`, before the title text; with empty text, only the icon shows)
+- `color=warning` or `color=error` (on a title line, colours the icon and text; other `color=` values are ignored on title lines). Example: `257G | icon=drive-harddisk-symbolic color=warning`
 
 Environment variables set for plugins:
 

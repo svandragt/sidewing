@@ -10,7 +10,7 @@
 set -eu
 
 if ! command -v curl >/dev/null 2>&1; then
-    echo "IP: n/a"
+    echo "n/a | icon=network-workgroup-symbolic"
     echo "---"
     echo "curl is required | color=red"
     exit 0
@@ -20,7 +20,7 @@ ip="$(curl -fsS --max-time 4 https://api.ipify.org 2>/dev/null || true)"
 ip6="$(curl -6 -fsS --max-time 4 https://api6.ipify.org 2>/dev/null || true)"
 
 if [ -z "$ip" ]; then
-    echo "IP: n/a"
+    echo "n/a | icon=network-workgroup-symbolic"
     echo "---"
     echo "Unable to fetch public IP | color=red"
     exit 0
@@ -28,10 +28,10 @@ fi
 
 case "${HIDE_IP_IN_BAR:-true}" in
     true|TRUE|1|yes|YES|on|ON)
-        echo "IP"
+        echo "| icon=network-workgroup-symbolic"
         ;;
     *)
-        echo "IP: $ip"
+        echo "$ip | icon=network-workgroup-symbolic"
         ;;
 esac
 

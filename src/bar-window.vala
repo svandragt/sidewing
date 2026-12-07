@@ -1,12 +1,33 @@
 namespace Sidewing {
     private class TitleRotation {
+        public Gtk.Box box;
+        public Gtk.Image icon;
         public Gtk.Label label;
         public Gee.ArrayList<string> titles;
+        public Gee.ArrayList<string?> icons;
+        public Gee.ArrayList<string?> colors;
         public int index = 0;
         public uint source_id = 0;
 
-        public TitleRotation(Gtk.Label label) {
+        public TitleRotation(Gtk.Box box, Gtk.Image icon, Gtk.Label label) {
+            this.box = box;
+            this.icon = icon;
             this.label = label;
+        }
+
+        public void show_current() {
+            var text = titles.get(index);
+            var icon_name = icons.get(index);
+            var color = colors.get(index);
+            label.set_label(text);
+            label.set_visible(text != "");
+            icon.set_from_icon_name(icon_name);
+            icon.set_visible(icon_name != null);
+            box.remove_css_class("sidewing-warning");
+            box.remove_css_class("sidewing-error");
+            if (color != null) {
+                box.add_css_class("sidewing-" + color);
+            }
         }
 
         public void stop() {
@@ -234,12 +255,20 @@ namespace Sidewing {
             button.set_direction(Gtk.ArrowType.NONE);
             button.set_popover(menu_builder.build_plugin_menu(record));
 
+            var icon = new Gtk.Image();
+            icon.set_pixel_size(16);
             var title = new Gtk.Label("");
             title.add_css_class("sidewing-item-label");
             title.add_css_class("composited-indicator-label");
             title.ellipsize = Pango.EllipsizeMode.END;
-            button.set_child(title);
-            start_title_rotation(record, title);
+            var content = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+            content.append(icon);
+            content.append(title);
+            button.set_child(content);
+
+            var rotation = new TitleRotation(content, icon, title);
+            title_rotations.set(record.definition.path, rotation);
+            start_title_rotation(record, rotation);
 
             var click = new Gtk.GestureClick();
             click.set_button(Gdk.BUTTON_PRIMARY);
@@ -973,26 +1002,21 @@ namespace Sidewing {
 
         // One title shows without a timer. With several, a 3-second timer steps through them and keeps
         // running across plugin updates, so a plugin that refreshes faster than that still rotates.
-        private void start_title_rotation(PluginRecord record, Gtk.Label label) {
+        private void start_title_rotation(PluginRecord record, TitleRotation rotation) {
             var titles = record.get_display_titles();
 
-            string path = record.definition.path;
-            var rotation = title_rotations.get(path);
-            if (rotation == null) {
-                rotation = new TitleRotation(label);
-                title_rotations.set(path, rotation);
-            }
-
             rotation.titles = titles;
+            rotation.icons = record.get_display_icons();
+            rotation.colors = record.get_display_colors();
             rotation.index %= titles.size;
-            label.set_label(titles.get(rotation.index));
+            rotation.show_current();
 
             if (titles.size < 2) {
                 rotation.stop();
             } else if (rotation.source_id == 0) {
                 rotation.source_id = Timeout.add_seconds(3, () => {
                     rotation.index = (rotation.index + 1) % rotation.titles.size;
-                    rotation.label.set_label(rotation.titles.get(rotation.index));
+                    rotation.show_current();
                     return Source.CONTINUE;
                 });
             }
@@ -1014,9 +1038,9 @@ namespace Sidewing {
                 return;
             }
 
-            var title = button.get_child() as Gtk.Label;
-            if (title != null) {
-                start_title_rotation(record, title);
+            var rotation = title_rotations.get(record.definition.path);
+            if (rotation != null) {
+                start_title_rotation(record, rotation);
             }
 
             var popover = button.get_popover();
