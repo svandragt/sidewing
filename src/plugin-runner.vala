@@ -7,6 +7,9 @@ namespace Sidewing {
         private bool login_shell_path_resolved = false;
         private Mutex path_mutex;
 
+        // True when the wingpanel indicator shows the plugins instead of the bar window.
+        public bool indicator_active { get; set; default = false; }
+
         public PluginRunner(LogService log_service, VariablesStore variables_store, SettingsStore settings_store) {
             this.log_service = log_service;
             this.variables_store = variables_store;
@@ -25,6 +28,7 @@ namespace Sidewing {
                 launcher.setenv("XBAR", "1", true);
                 launcher.setenv("SIDEWING_PLUGIN_PATH", plugin.path, true);
                 launcher.setenv("SIDEWING_PLUGIN_DIR", settings_store.plugins_dir, true);
+                launcher.setenv("SIDEWING_DISPLAY", indicator_active ? "indicator" : "bar", true);
                 apply_shell_path_to_launcher(launcher);
                 variables_store.apply_to_launcher(launcher, plugin);
                 log_plugin_environment(plugin);

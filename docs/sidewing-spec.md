@@ -386,6 +386,7 @@ Each plugin process receives:
 - `SIDEWING=1`
 - `SIDEWING_PLUGIN_PATH=/absolute/path/to/plugin`
 - `SIDEWING_PLUGIN_DIR=/absolute/path/to/plugins/dir`
+- `SIDEWING_DISPLAY=indicator|bar` (`indicator` when the wingpanel indicator shows the plugins)
 - `SIDEWING_MONITOR_NAME=<display name if known>`
 - `XDG_CURRENT_DESKTOP=Pantheon` if already present in session
 
